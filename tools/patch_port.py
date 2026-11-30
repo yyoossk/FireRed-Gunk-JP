@@ -189,6 +189,8 @@ for at in range(0x08000000,0x08300000,4):
         w8(at,struct.pack('<I',NEWBAGPOCKETS+(w-0x020397D8)))
     elif w in (0x0203AC74,0x0203AC7A,0x0203AC7C,0x0203AC82):
         w8(at,struct.pack('<I',NEWBAGSTATE+(w-0x0203AC74)))
+# BagGetQuantityByItemId（ショップの「もっている かず」）は gBagPockets[pocket-1] を 0x020397D0（= gBagPockets-8）で 引いていた
+assert rd(0x0809A174,4)==struct.pack('<I',0x020397D0); w8(0x0809A174,struct.pack('<I',NEWBAGPOCKETS-8))
 patch16(0x081088D6,0x2014,0x201C)                 # GoToBagMenu: Alloc(sizeof BagMenuAlloc) 20 -> 28
 patch16(0x08108F00,0x20AC,0x20D4)                 # list items: 43 -> 53 entries (52 held items + CLOSE)
 assert rd(0x08108F28,4)==struct.pack('<I',0x285); w8(0x08108F28,struct.pack('<I',53*15))
@@ -242,7 +244,7 @@ assert rd(0x08189769,5)==bytes.fromhex('8678971808'), rd(0x08189753,30).hex(); w
 assert r32(0x0839BEB8+40+12)==0; w8(0x0839BEB8+40+12,struct.pack('<H',10000))
 # ショップの 一覧の ねだんを 5けたに (マスターボール 10000円)
 assert rd(0x0809ADBC,2)==bytes.fromhex('0423'); w8(0x0809ADBC,bytes.fromhex('0523'))
-assert rd(0x0809ADE2,2)==bytes.fromhex('6023'); w8(0x0809ADE2,bytes.fromhex('5a23'))
+assert rd(0x0809ADE2,2)==bytes.fromhex('6023'); w8(0x0809ADE2,bytes.fromhex('5623'))   # 5けたで 96→86（90 では「円」の 右が 少し きれた）
 # わざを おぼえるときの「はい／いいえ」は「いいえ」から (Aの れんだで わざを うわがきしない)
 assert rd(0x08024B44,4)==bytes.fromhex('04484470'); w8(0x08024B44,bytes.fromhex('04494870'))
 assert rd(0x08024E74,4)==bytes.fromhex('03484470'); w8(0x08024E74,bytes.fromhex('03494870'))
