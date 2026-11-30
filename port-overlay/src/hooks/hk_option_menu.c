@@ -10,6 +10,8 @@
 #include "strings.h"
 #include "field_fadetransition.h"
 #include "gba/m4a_internal.h"
+#include "sound.h"
+#include "constants/songs.h"
 
 // 「せってい」に「けいけんち ぶんぱい」(する／しない) を追加し、「おわる」をなくした、ファイアレッドの option_menu.c の作り直し。
 // A／B で とじる。
@@ -29,6 +31,7 @@ enum
     MENUITEM_EXPALL,
     MENUITEM_FASTHEAL,
     MENUITEM_UNSEEN,
+    MENUITEM_NICKNAME,
     MENUITEM_COUNT
 };
 
@@ -43,8 +46,13 @@ struct JpOptionMenu
 
 #define sOptionMenuPtr (*(struct JpOptionMenu **)0x0203956C)   // JP sOptionMenuPtr (EWRAM)
 
-#define ROW_PITCH 12
-#define ROW_Y(i) ((i) * ROW_PITCH)
+// せっていは 2ページ：1ページめ＝もとの せってい＋けいけんち ぶんぱい（7こ）、2ページめ＝のこり
+#define PAGE1_COUNT 7
+#define PAGE_OF(i) ((i) < PAGE1_COUNT ? 0 : 1)
+#define PAGE_START(p) ((p) == 0 ? 0 : PAGE1_COUNT)
+#define PAGE_END(p) ((p) == 0 ? PAGE1_COUNT : MENUITEM_COUNT)
+#define ROW_PITCH 13
+#define ROW_Y(i) (((i) - PAGE_START(PAGE_OF(i))) * ROW_PITCH + 1)
 
 // JP data
 #define JpBgTemplates       ((const struct BgTemplate *)0x0838E914)
@@ -59,6 +67,7 @@ extern const u8 gJpText_ExpAllDo[];
 extern const u8 gJpText_ExpAllDont[];
 extern const u8 gJpText_OptionFastHeal[];
 extern const u8 gJpText_OptionUnseen[];
+extern const u8 gJpText_OptionNickname[];
 extern const u8 gJpText_UnseenHide[];
 extern const u8 gJpText_UnseenShow[];
 bool8 FlagGet(u16 id);
@@ -66,14 +75,15 @@ u8 FlagSet(u16 id);
 u8 FlagClear(u16 id);
 #define FLAG_GUNK_EXP_ALL_ON 0x4A8
 #define FLAG_JP_FAST_HEAL 0x4AB
-#define FLAG_JP_HERE_SHOW_UNSEEN 0x4AC   // ここででるポケモン：みかけてない ポケモンも なまえを だす   // ポケモンセンターの かいふく アニメを みない
+#define FLAG_JP_HERE_SHOW_UNSEEN 0x4AC
+#define FLAG_JP_NO_NICKNAME 0x4AD   // つかまえた あとに ニックネームを きかない   // ここででるポケモン：みかけてない ポケモンも なまえを だす   // ポケモンセンターの かいふく アニメを みない
 
-static const u16 sItemCounts[MENUITEM_COUNT] = {4, 2, 2, 2, 3, 10, 2, 2, 2};
+static const u16 sItemCounts[MENUITEM_COUNT] = {4, 2, 2, 2, 3, 10, 2, 2, 2, 2};
 
 static const u8 *const sItemNames[MENUITEM_COUNT] =
 {
     (const u8 *)0x083DBCAA, (const u8 *)0x083DBCB3, (const u8 *)0x083DBCBC, (const u8 *)0x083DBCC5,
-    (const u8 *)0x083DBCCA, (const u8 *)0x083DBCD1, gJpText_OptionExpAll, gJpText_OptionFastHeal, gJpText_OptionUnseen,
+    (const u8 *)0x083DBCCA, (const u8 *)0x083DBCD1, gJpText_OptionExpAll, gJpText_OptionFastHeal, gJpText_OptionUnseen, gJpText_OptionNickname,
 };
 static const u8 *const sTextSpeedNames[] = {(const u8 *)0x083DBCDB, (const u8 *)0x083DBCDF, (const u8 *)0x083DBCE3, gJpText_TextSpeedInstant};
 static const u8 *const sSeeNames[] = {(const u8 *)0x083DBCE7, (const u8 *)0x083DBCEB};   // みる／みない
@@ -130,6 +140,7 @@ void JpCB2_OptionsMenuFromStartMenu(void)
     sOptionMenuPtr->option[MENUITEM_EXPALL] = FlagGet(FLAG_GUNK_EXP_ALL_ON) ? 0 : 1;
     sOptionMenuPtr->option[MENUITEM_FASTHEAL] = FlagGet(FLAG_JP_FAST_HEAL) ? 1 : 0;
     sOptionMenuPtr->option[MENUITEM_UNSEEN] = FlagGet(FLAG_JP_HERE_SHOW_UNSEEN) ? 1 : 0;
+    sOptionMenuPtr->option[MENUITEM_NICKNAME] = FlagGet(FLAG_JP_NO_NICKNAME) ? 1 : 0;
     for (i = 0; i < MENUITEM_COUNT; i++)
     {
         if (sOptionMenuPtr->option[i] > sItemCounts[i] - 1)
@@ -192,10 +203,14 @@ static bool8 LoadOptionMenuPalette(void)
     return FALSE;
 }
 
+static const u8 sJpText_Page1[] = _("1ページめ　LR");
+static const u8 sJpText_Page2[] = _("2ページめ　LR");
+
 static void PrintOptionMenuHeader(void)
 {
     FillWindowPixelBuffer(0, PIXEL_FILL(1));
     AddTextPrinterParameterized(0, FONT_NORMAL, JpText_Option, 8, 1, TEXT_SKIP_DRAW, NULL);
+    AddTextPrinterParameterized(0, FONT_NORMAL, PAGE_OF(sOptionMenuPtr->cursorPos) == 0 ? sJpText_Page1 : sJpText_Page2, 0x70, 1, TEXT_SKIP_DRAW, NULL);
     PutWindowTilemap(0);
     CopyWindowToVram(0, COPYWIN_FULL);
 }
@@ -224,9 +239,9 @@ static void DrawOptionMenuBg(void)
 
 static void LoadOptionMenuItemNames(void)
 {
-    u8 i;
+    u8 i, page = PAGE_OF(sOptionMenuPtr->cursorPos);
     FillWindowPixelBuffer(1, PIXEL_FILL(1));
-    for (i = 0; i < MENUITEM_COUNT; i++)
+    for (i = PAGE_START(page); i < PAGE_END(page); i++)
         AddTextPrinterParameterized(1, FONT_NORMAL, sItemNames[i], 8, ROW_Y(i), TEXT_SKIP_DRAW, NULL);
 }
 
@@ -254,6 +269,7 @@ static void BufferOptionMenuString(u8 selection)
     case MENUITEM_EXPALL:      s = sExpAllNames[v]; break;
     case MENUITEM_FASTHEAL:    s = sSeeNames[v]; break;
     case MENUITEM_UNSEEN:      s = sUnseenNames[v]; break;
+    case MENUITEM_NICKNAME:    s = sExpAllNames[v]; break;
     case MENUITEM_FRAMETYPE:
         StringCopy(str, JpText_FrameType);
         ConvertIntToDecimalStringN(buf, v + 1, 1, 2);
@@ -307,7 +323,7 @@ static void JpCB2_OptionMenu(void)
         LoadOptionMenuItemNames();
         break;
     case 7:
-        for (i = 0; i < MENUITEM_COUNT; i++)
+        for (i = PAGE_START(PAGE_OF(sOptionMenuPtr->cursorPos)); i < PAGE_END(PAGE_OF(sOptionMenuPtr->cursorPos)); i++)
             BufferOptionMenuString(i);
         break;
     case 8:
@@ -343,12 +359,18 @@ static u8 OptionMenu_ProcessInput(void)
     else if (JOY_REPT(DPAD_UP))
     {
         sOptionMenuPtr->cursorPos = (cur == 0) ? MENUITEM_COUNT - 1 : cur - 1;
-        return 3;
+        return PAGE_OF(sOptionMenuPtr->cursorPos) != PAGE_OF(cur) ? 5 : 3;
     }
     else if (JOY_REPT(DPAD_DOWN))
     {
         sOptionMenuPtr->cursorPos = (cur == MENUITEM_COUNT - 1) ? 0 : cur + 1;
-        return 3;
+        return PAGE_OF(sOptionMenuPtr->cursorPos) != PAGE_OF(cur) ? 5 : 3;
+    }
+    else if (JOY_NEW(L_BUTTON) || JOY_NEW(R_BUTTON))
+    {
+        // ページを きりかえる（カーソルは その ページの いちばん うえ）
+        sOptionMenuPtr->cursorPos = PAGE_START(PAGE_OF(cur) ^ 1);
+        return 5;
     }
     else if (JOY_NEW(B_BUTTON) || JOY_NEW(A_BUTTON))
     {
@@ -380,6 +402,10 @@ static void CloseAndSaveOptionMenu(u8 taskId)
         FlagSet(FLAG_JP_HERE_SHOW_UNSEEN);
     else
         FlagClear(FLAG_JP_HERE_SHOW_UNSEEN);
+    if (sOptionMenuPtr->option[MENUITEM_NICKNAME] == 1)
+        FlagSet(FLAG_JP_NO_NICKNAME);
+    else
+        FlagClear(FLAG_JP_NO_NICKNAME);
     SetPokemonCryStereo(gSaveBlock2Ptr->optionsSound);
     Free(sOptionMenuPtr);
     sOptionMenuPtr = NULL;
@@ -419,6 +445,18 @@ static void JpTask_OptionMenu(u8 taskId)
         case 4:
             BufferOptionMenuString(sOptionMenuPtr->cursorPos);
             break;
+        case 5:
+        {
+            u8 i, page = PAGE_OF(sOptionMenuPtr->cursorPos);
+            PlaySE(SE_SELECT);
+            PrintOptionMenuHeader();
+            LoadOptionMenuItemNames();
+            for (i = PAGE_START(page); i < PAGE_END(page); i++)
+                BufferOptionMenuString(i);
+            UpdateSettingSelectionDisplay(sOptionMenuPtr->cursorPos);
+            CopyWindowToVram(1, COPYWIN_FULL);
+            break;
+        }
         }
         break;
     case 3:
