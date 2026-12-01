@@ -1,3 +1,4 @@
+import numpy as np
 # タイトル画面のリザードン（BG1、パレット13）をフルカラーにする。
 # 日本版（後期版）の絵（0x08380A08）と並び（0x083812E4）を組み立てて色を塗り分け、
 # 新しいタイル・並び（LZ）とパレットを port/data/title/ に書き出す。patch_port.py が読み込む。
@@ -37,7 +38,7 @@ pal[1]=c5(248,248,240)                                               # つめ・
 pal[2:9]=[c5(96,32,8),c5(136,48,8),c5(176,72,16),c5(208,96,24),c5(232,120,32),c5(240,144,48),c5(248,184,88)]  # からだ（暗→明）
 pal[9:11]=[c5(232,208,112),c5(248,240,176)]                          # おなか（明るい方は つめ・きばにも使う）
 pal[11:14]=[c5(24,72,88),c5(40,104,120),c5(64,140,152)]              # つばさの膜
-pal[14]=c5(232,80,16); pal[15]=c5(248,192,56)                        # 炎：赤みの強い橙・明るい黄橙
+pal[14]=c5(184,16,8); pal[15]=c5(248,216,40)                         # 炎：赤・黄（ユーザーの見本の絵に合わせる）
 BODY={7:2,8:3,9:4,10:5,11:6,12:7,13:7,14:8,15:8}
 def up(n,k): return min(8,n+k)
 new={}
@@ -55,6 +56,24 @@ for (x,y),v in px.items():
     elif BELLY[x,y] and v>=12: n=10 if v>=13 else 9
     else: n=BODY[v]
     new[x,y]=n
+# 炎は ユーザーの見本の絵（title_ref.jpg）と 同じ形・色に 描きなおす。
+# 見本を 画面に 合わせる：はば 111 ドット、左上が 画面の (105,17)。炎の はんい＝見本の x 0〜26、y 32〜60
+import os
+REF='/home/claude/port/data/title/title_ref.jpg'
+if os.path.exists(REF):
+    pass
+    ref=np.array(Image.open(REF).convert('RGB')).astype(int)
+    rw,rox,roy=111,105,17; rs=ref.shape[1]/rw
+    def rgb(c): return ((c&31)<<3,((c>>5)&31)<<3,((c>>10)&31)<<3)
+    cand=[1,3,6,7,10,14,15]
+    for yy in range(32,61):
+        for xx in range(0,27):
+            cx=int((xx+0.5)*rs); cy=int((yy+0.5)*rs)
+            c=np.median(ref[max(cy-3,0):cy+4,max(cx-3,0):cx+4].reshape(-1,3),axis=0)
+            lx=rox+xx-C0*8; ly=roy+yy-R0*8
+            if (lx,ly) not in new: continue
+            if c.sum()<=120: new[lx,ly]=0; continue
+            new[lx,ly]=min(cand,key=lambda k: sum((a-b)**2 for a,b in zip(rgb(pal[k]),c)))
 # タイルを作り直す（同じタイルはまとめる）。0番は空のまま
 outt=[bytes(32)]; idx={bytes(32):0}; nm=list(m)
 for i,_ in cells:
