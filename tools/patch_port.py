@@ -312,6 +312,9 @@ w8(0x08193ECE,b'\x05'+struct.pack('<I',newsym['EventScript_JpTurnOffPC']))
 # --- ポケモンセンター：かいふくの あと しゅじんこうが したを むく（A れんだ たいさく）／せっていで かいふく アニメを とばす
 assert rd(0x08193A58,8)==bytes.fromhex('4f0f804d47190851')
 w8(0x08193A58,b'\x05'+struct.pack('<I',newsym['EventScript_JpNurseHeal']))
+# かせき：「ぜんぶ ふっかつ した？」を、もらった カセキ すべてで しらべる（151匹揃う版で 2つめが ふっかつ できなかった）
+assert u32at(0x08188DFC)==0x08189214
+w8(0x08188DFC,struct.pack('<I',newsym['EventScript_JpFossilCheckAll']))
 for a in (0x08193AB7, 0x08193AE4):   # ReturnPkmn / PlayerWaitingInUnionRoom の さいごの msgbox Text_WeHopeToSeeYouAgain
     assert rd(a,9)==bytes.fromhex('0f006d2e1908090403'), hex(a)
     w8(a,b'\x05'+struct.pack('<I',newsym['EventScript_JpNurseBye']))
