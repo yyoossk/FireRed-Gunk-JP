@@ -2,6 +2,7 @@
 # build the 151匹揃う版 (everything in mk.sh + port/v151) -> /home/claude/work/port151.gba
 set -e
 cd /home/claude/port
+bash /home/claude/tools/gfx.sh
 ./cc.sh src/gunk_follower.c pb/gunk_follower.o
 ./cc.sh src/hooks/hk_event_object_movement.c pb/hk_eom.o
 for f in src/hooks/*.c; do b=$(basename $f .c); [ $b = hk_event_object_movement ] && continue; ./cc.sh $f pb/$b.o; done

@@ -28,6 +28,8 @@ void CopyObjectGraphicsInfoToSpriteTemplate_WithMovementType(u16 graphicsId, u16
 u8 GetMoveDirectionFastAnimNum(u8 direction);
 extern const union AnimCmd *const sAnimTable_Standard[];
 extern const struct SubspriteTable gObjectEventSpriteOamTables_32x32[];
+extern const struct OamData gObjectEventBaseOam_64x64;
+extern const struct SubspriteTable gObjectEventSpriteOamTables_64x64[];
 
 #define OBJ_EVENT_PAL_TAG_GUNK_FOLLOWER 0x1150
 #define OBJ_EVENT_PAL_TAG_NONE 0x11FF
@@ -46,26 +48,115 @@ struct GunkFollowerGfx
 
 #define GUNK_FOLLOWER_FRAME_SIZE (32 * 32 / 2)
 
-static EWRAM_DATA struct SpriteFrameImage sGunkFollowerFrames[9] = {0};
+static EWRAM_DATA struct SpriteFrameImage sGunkFollowerFrames[11] = {0};
+static EWRAM_DATA const union AnimCmd *sGunkFollowerAnimsEast[ANIM_RAISE_HAND + 1] = {0};
 static EWRAM_DATA struct ObjectEventGraphicsInfo sGunkFollowerGfxInfo = {0};
 static EWRAM_DATA const u16 *sGunkFollowerPalette = NULL;
 
+// 絵が 64x64 の ポケモン（overworld.png が 384x64 のもの）
+static bool8 IsBigFollower(u16 species)
+{
+    switch (species)
+    {
+    case SPECIES_STEELIX:
+    case SPECIES_LUGIA:
+    case SPECIES_HO_OH:
+    case SPECIES_WAILORD:
+    case SPECIES_KYOGRE:
+    case SPECIES_GROUDON:
+    case SPECIES_RAYQUAZA:
+        return TRUE;
+    }
+    return FALSE;
+}
+
+// 絵が 8コマ（256x32）の ポケモン：7・8コマめが 右むき（左むきの うらがえしでは ない）
+// 左右で 形が ちがうので（ユンゲラーの スプーン、カモネギの ネギ など）、右は この 2コマを つかう
+static bool8 HasEastFrames(u16 species)
+{
+    switch (species)
+    {
+    case SPECIES_KADABRA:
+    case SPECIES_FARFETCHD:
+    case SPECIES_KRABBY:
+    case SPECIES_KINGLER:
+    case SPECIES_CUBONE:
+    case SPECIES_MAROWAK:
+    case SPECIES_WEEZING:
+    case SPECIES_STARYU:
+    case SPECIES_CROCONAW:
+    case SPECIES_SNEASEL:
+    case SPECIES_TEDDIURSA:
+    case SPECIES_MAGCARGO:
+    case SPECIES_ROSELIA:
+    case SPECIES_ABSOL:
+    case SPECIES_SEVIPER:
+    case SPECIES_ZANGOOSE:
+    case SPECIES_DEOXYS:
+        return TRUE;
+    }
+    return FALSE;
+}
+
+// 右むき（うらがえさない）：9 = たっている、10 = あるく
+static const union AnimCmd sAnim_GunkFaceEast[] = {
+    ANIMCMD_FRAME(9, 16),
+    ANIMCMD_JUMP(0),
+};
+#define GUNK_GO_EAST(name, t)              \
+static const union AnimCmd name[] = {      \
+    ANIMCMD_FRAME(10, t),                  \
+    ANIMCMD_FRAME(9, t),                   \
+    ANIMCMD_FRAME(10, t),                  \
+    ANIMCMD_FRAME(9, t),                   \
+    ANIMCMD_JUMP(0),                       \
+};
+GUNK_GO_EAST(sAnim_GunkGoEast, 8)
+GUNK_GO_EAST(sAnim_GunkGoFastEast, 4)
+GUNK_GO_EAST(sAnim_GunkGoFasterEast, 2)
+GUNK_GO_EAST(sAnim_GunkGoFastestEast, 1)
+
+static const union AnimCmd *const *GetGunkFollowerAnims(u16 species)
+{
+    u8 i;
+
+    if (!HasEastFrames(species))
+        return sAnimTable_Standard;
+    for (i = 0; i <= ANIM_RAISE_HAND; i++)
+        sGunkFollowerAnimsEast[i] = sAnimTable_Standard[i];
+    sGunkFollowerAnimsEast[ANIM_STD_FACE_EAST] = sAnim_GunkFaceEast;
+    sGunkFollowerAnimsEast[ANIM_STD_GO_EAST] = sAnim_GunkGoEast;
+    sGunkFollowerAnimsEast[ANIM_STD_GO_FAST_EAST] = sAnim_GunkGoFastEast;
+    sGunkFollowerAnimsEast[ANIM_STD_GO_FASTER_EAST] = sAnim_GunkGoFasterEast;
+    sGunkFollowerAnimsEast[ANIM_STD_GO_FASTEST_EAST] = sAnim_GunkGoFastestEast;
+    return sGunkFollowerAnimsEast;
+}
+
 bool8 SetGunkFollowerGraphics(u16 species, bool8 shiny)
 {
-    static const u8 sFrameOfImage[9] = {0, 2, 4, 1, 1, 3, 3, 5, 5};
+    // 0 した 1 うえ 2 ひだり 3,4 した あるく 5,6 うえ あるく 7,8 ひだり あるく 9 みぎ 10 みぎ あるく
+    static const u8 sFrameOfImage[11] = {0, 2, 4, 1, 1, 3, 3, 5, 5, 6, 7};
     u8 i;
+    u16 size;
 
     if (species == SPECIES_NONE || species >= NUM_SPECIES || sGunkFollowerGfx[species].pic == NULL)
         return FALSE;
+    size = GUNK_FOLLOWER_FRAME_SIZE;
+    if (IsBigFollower(species))
+        size *= 4;      // 64x64 は 32x32 の 4ばい
     for (i = 0; i < ARRAY_COUNT(sGunkFollowerFrames); i++)
     {
-        sGunkFollowerFrames[i].data = (const u8 *)sGunkFollowerGfx[species].pic + sFrameOfImage[i] * GUNK_FOLLOWER_FRAME_SIZE;
-        sGunkFollowerFrames[i].size = GUNK_FOLLOWER_FRAME_SIZE;
+        u8 frame = sFrameOfImage[i];
+
+        if (frame >= 6 && !HasEastFrames(species))
+            frame -= 2;     // 6コマの 絵には 右むきが ない（左むきの コマを おく）
+        sGunkFollowerFrames[i].data = (const u8 *)sGunkFollowerGfx[species].pic + frame * size;
+        sGunkFollowerFrames[i].size = size;
     }
     sGunkFollowerGfxInfo.tileTag = TAG_NONE;
     sGunkFollowerGfxInfo.paletteTag = OBJ_EVENT_PAL_TAG_GUNK_FOLLOWER;
     sGunkFollowerGfxInfo.reflectionPaletteTag = OBJ_EVENT_PAL_TAG_NONE;
-    sGunkFollowerGfxInfo.size = GUNK_FOLLOWER_FRAME_SIZE;
+    sGunkFollowerGfxInfo.size = size;
     sGunkFollowerGfxInfo.width = 32;
     sGunkFollowerGfxInfo.height = 32;
     sGunkFollowerGfxInfo.paletteSlot = PALSLOT_NPC_1;
@@ -75,7 +166,15 @@ bool8 SetGunkFollowerGraphics(u16 species, bool8 shiny)
     sGunkFollowerGfxInfo.tracks = TRACKS_FOOT;
     sGunkFollowerGfxInfo.oam = &gObjectEventBaseOam_32x32;
     sGunkFollowerGfxInfo.subspriteTables = gObjectEventSpriteOamTables_32x32;
-    sGunkFollowerGfxInfo.anims = sAnimTable_Standard;
+    if (IsBigFollower(species))
+    {
+        sGunkFollowerGfxInfo.width = 64;
+        sGunkFollowerGfxInfo.height = 64;
+        sGunkFollowerGfxInfo.shadowSize = SHADOW_SIZE_L;
+        sGunkFollowerGfxInfo.oam = &gObjectEventBaseOam_64x64;
+        sGunkFollowerGfxInfo.subspriteTables = gObjectEventSpriteOamTables_64x64;
+    }
+    sGunkFollowerGfxInfo.anims = GetGunkFollowerAnims(species);
     sGunkFollowerGfxInfo.images = sGunkFollowerFrames;
     sGunkFollowerGfxInfo.affineAnims = gDummySpriteAffineAnimTable;
     sGunkFollowerPalette = shiny ? sGunkFollowerGfx[species].shinyPal : sGunkFollowerGfx[species].pal;

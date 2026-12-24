@@ -2,6 +2,7 @@
 # rebuild everything: hooks C, follower, data .s, link, patch
 set -e
 cd /home/claude/port
+bash /home/claude/tools/gfx.sh
 ./cc.sh src/gunk_follower.c pb/gunk_follower.o
 ./cc.sh src/hooks/hk_event_object_movement.c pb/hk_eom.o
 for f in src/hooks/*.c; do b=$(basename $f .c); [ $b = hk_event_object_movement ] && continue; ./cc.sh $f pb/$b.o; done

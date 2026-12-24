@@ -24,6 +24,10 @@ ROMのデータそのものは含んでいません。
 
 ## 組み立て方
 
+**かんたんな方法**：`bash tools/setup.sh <ROM のフォルダ>` を実行すると、下の 1〜5 を全部やる（コンパイラーなどの インストール、pret・Gunk・FRLG+・agbcc・mGBA を 決まった版で 取ってくる、絵の 変換）。ROM は 著作権が あるので リポジトリには 入れていない。
+
+### 手で やる場合
+
 1. pret/pokefirered をコミット `ce6406d8c2eaf46d543c8a2606de0c3cb1951982` で `/home/claude/port` に置き、agbcc を入れます。
 2. `port-overlay/` の中身を上書きします。
 3. Gunk（OnionGunk/pokemon-gunks-firered、コミット `da541c9fa7d6bd2ce75c8b110db464e6aae5bc6d`）を `/home/claude/gunk` に置き、`gunk-jp.patch` を当てます。
@@ -31,7 +35,7 @@ ROMのデータそのものは含んでいません。
 5. 次の2つを置きます。
    - 日本版後期版のROM：`/home/claude/roms/Pocket Monsters - FireRed (Japan) (Rev 1).gba`
    - pret でビルドした海外版のROM
-6. `tools/mk.sh` を実行すると、`/home/claude/work/port.gba` ができます。
+6. `tools/mk.sh` を実行すると（はじめに `tools/gfx.sh` で 絵を 変換する）、`/home/claude/work/port.gba` ができます。
 
 ツールのパスは上の置き場所を前提にしています。
 
@@ -42,3 +46,6 @@ ROMのデータそのものは含んでいません。
 - フシギダネ・ヒトカゲ・ゼニガメ（Lv10）を3人のNPCがくれる、イーブイ3匹、サワムラー・エビワラー両方、カセキ両方
 - ミュウ Lv50（ポケモンやしき B1F の日記、捕まえるまで何度でも）、ゲームコーナーにカイロス（2500枚）、タマムシ4Fでつきのいし（2100円）
 - 151匹の入手方法: `docs/151_table.md`（`tools/check151.py` で作成、もれなし）
+
+## テスト（連れ歩き）
+- `tests/follower/`：`sh build.sh` で gbah を 作り、`check_big_follower.py`（大きい 7ひき）・`check_east.py`（右むきの 絵が ある 17ひき）・`scen.py`（色・入れかえ・タマムシ・ドア・段差・なみのり）
