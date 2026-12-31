@@ -1,14 +1,5 @@
 # ファイアレッド Gunk 移植版（日本版ファイアレッド用）のソース
 
-## 次の リリース：v1.12.4（準備ずみ・まだ 公開していない）
-「リリース」と 言われたら、このリポジトリの 最新を 取り込んで、次の 1行を 動かす。IPS の zip と、版・CRC・更新履歴を 新しくした HTML が /home/claude/out/release/ に できる。
-
-```
-bash tools/release.sh 今のブログ用HTML
-```
-
-作業用の 環境が 残っていなければ、先に `bash tools/setup.sh ROMの置き場所`。更新履歴の 文は `docs/next_release.txt`、CRC は `docs/crc.txt`。リリースが 終わったら、この節を 消す。
-
 Pokémon Gunk's FireRed（OnionGunk/pokemon-gunks-firered v1.4）の機能を、日本版ファイアレッドに移植した改造のソース一式です。FireRed & LeafGreen+（Deokishisu）の一部の機能も入っています。
 
 日本版のデコンプは無いため、日本版後期版（Rev1）のROMに直接手を入れる方式です。
